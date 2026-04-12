@@ -8,9 +8,13 @@ const generateToken = (user) =>
 // POST /auth/register
 const register = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, registrationSecret } = req.body;
     if (!email || !password) {
       return res.status(400).json({ message: 'Email and password are required' });
+    }
+
+    if (registrationSecret !== process.env.REGISTRATION_SECRET) {
+      return res.status(403).json({ message: 'Invalid registration secret' });
     }
 
     const existing = await User.findOne({ email });
