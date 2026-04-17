@@ -1,8 +1,8 @@
 // src/controllers/deviceController.js
 //
-// GET    /devices          — list all registered devices (label + name, no token)
-// POST   /devices          — register a new device { label, name, ubidotsToken }
-// DELETE /devices/:label   — remove a device and all its stored readings
+// GET    /devices          — list devices owned by the authenticated user
+// POST   /devices          — register a new device, owned by the authenticated user
+// DELETE /devices/:label   — remove a device (only if owned by the authenticated user)
 
 const Device        = require('../models/Device');
 const SensorReading = require('../models/SensorReading');
@@ -10,7 +10,7 @@ const SensorReading = require('../models/SensorReading');
 // GET /devices
 const getDevices = async (req, res) => {
   try {
-    const devices = await Device.find()
+    const devices = await Device.find({ owner: req.user.id })
       .select('label name createdAt -_id')
       .sort({ createdAt: 1 })
       .lean();
@@ -29,11 +29,11 @@ const createDevice = async (req, res) => {
       return res.status(400).json({ message: 'label, name, and ubidotsToken are required' });
     }
 
-    const device = await Device.create({ label, name, ubidotsToken });
+    const device = await Device.create({ label, name, ubidotsToken, owner: req.user.id });
     res.status(201).json({ label: device.label, name: device.name });
   } catch (err) {
     if (err.code === 11000) {
-      return res.status(409).json({ message: `Device label "${req.body.label}" already exists` });
+      return res.status(409).json({ message: `You already have a device with label "${req.body.label}"` });
     }
     res.status(500).json({ message: 'Failed to create device', error: err.message });
   }
@@ -44,12 +44,12 @@ const deleteDevice = async (req, res) => {
   try {
     const { label } = req.params;
 
-    const device = await Device.findOneAndDelete({ label });
+    // owner check is part of the query — a user cannot delete another user's device
+    const device = await Device.findOneAndDelete({ label, owner: req.user.id });
     if (!device) {
       return res.status(404).json({ message: `Device "${label}" not found` });
     }
 
-    // Remove all readings belonging to this device
     const { deletedCount } = await SensorReading.deleteMany({ device: label });
 
     res.json({ message: `Device "${label}" deleted`, readingsRemoved: deletedCount });
@@ -58,4 +58,34 @@ const deleteDevice = async (req, res) => {
   }
 };
 
-module.exports = { getDevices, createDevice, deleteDevice };
+// PUT /devices/:label
+const updateDevice = async (req, res) => {
+  try {
+    const { label } = req.params;
+    const { name, ubidotsToken } = req.body;
+
+    if (!name && !ubidotsToken) {
+      return res.status(400).json({ message: 'Provide at least one field to update: name, ubidotsToken' });
+    }
+
+    const update = {};
+    if (name)         update.name         = name;
+    if (ubidotsToken) update.ubidotsToken = ubidotsToken;
+
+    const device = await Device.findOneAndUpdate(
+      { label, owner: req.user.id },
+      update,
+      { new: true }
+    );
+
+    if (!device) {
+      return res.status(404).json({ message: `Device "${label}" not found` });
+    }
+
+    res.json({ label: device.label, name: device.name });
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to update device', error: err.message });
+  }
+};
+
+module.exports = { getDevices, createDevice, updateDevice, deleteDevice };
