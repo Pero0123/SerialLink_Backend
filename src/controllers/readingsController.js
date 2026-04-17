@@ -20,9 +20,16 @@
 //   Returns the list of variable labels that have data for this device.
 
 const SensorReading = require('../models/SensorReading');
+const Device        = require('../models/Device');
 
 const DEFAULT_LIMIT = 500;
 const MAX_LIMIT     = 5000;
+
+// Returns true if the device exists and is owned by userId.
+async function userOwnsDevice(deviceLabel, userId) {
+  const device = await Device.findOne({ label: deviceLabel, owner: userId }).lean();
+  return device !== null;
+}
 
 // GET /readings
 const getReadings = async (req, res) => {
@@ -31,6 +38,10 @@ const getReadings = async (req, res) => {
 
     if (!device) {
       return res.status(400).json({ message: '"device" query param is required' });
+    }
+
+    if (!await userOwnsDevice(device, req.user.id)) {
+      return res.status(403).json({ message: 'Device not found or access denied' });
     }
 
     const limit = Math.min(parseInt(req.query.limit, 10) || DEFAULT_LIMIT, MAX_LIMIT);
@@ -73,6 +84,10 @@ const getLatest = async (req, res) => {
       return res.status(400).json({ message: '"device" query param is required' });
     }
 
+    if (!await userOwnsDevice(device, req.user.id)) {
+      return res.status(403).json({ message: 'Device not found or access denied' });
+    }
+
     // Discover which variables actually have data for this device
     const presentVariables = await SensorReading.distinct('variable', { device });
 
@@ -108,6 +123,10 @@ const getVariables = async (req, res) => {
 
     if (!device) {
       return res.status(400).json({ message: '"device" query param is required' });
+    }
+
+    if (!await userOwnsDevice(device, req.user.id)) {
+      return res.status(403).json({ message: 'Device not found or access denied' });
     }
 
     const present = await SensorReading.distinct('variable', { device });
