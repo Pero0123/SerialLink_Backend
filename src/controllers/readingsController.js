@@ -1,24 +1,3 @@
-// src/controllers/readingsController.js
-//
-// Endpoints for the frontend to consume sensor readings stored in MongoDB.
-// All endpoints require a `device` query param (the Ubidots device label).
-//
-// GET /readings?device=seriallink
-//   Query params:
-//     device    : (required) Ubidots device label
-//     variable  : filter to one sensor (e.g. discharge_z1) — omit for all
-//     from      : ISO 8601 start time (inclusive)
-//     to        : ISO 8601 end time   (inclusive)
-//     limit     : max documents returned (default 500, max 5000)
-//   Returns an array of { variable, value, timestamp } sorted oldest → newest.
-//
-// GET /readings/latest?device=seriallink
-//   Returns the most recent reading for each variable as a flat object:
-//   { discharge_z1: { value, timestamp }, return_z1: { ... }, ... }
-//
-// GET /readings/variables?device=seriallink
-//   Returns the list of variable labels that have data for this device.
-
 const SensorReading = require('../models/SensorReading');
 const Device        = require('../models/Device');
 

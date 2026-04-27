@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 
 // One document per data point received from Ubidots.
 // ubidotsId is a device-scoped dedup key: "${device}:${variable}:${timestamp}"
-// — prevents duplicate inserts across restarts and across devices.
+// prevents duplicate inserts across restarts and across devices.
 const sensorReadingSchema = new mongoose.Schema({
   device:    { type: String, required: true },   // Ubidots device label, e.g. 'seriallink'
   variable:  { type: String, required: true },   // e.g. 'discharge_z1'
